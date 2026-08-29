@@ -1,4 +1,8 @@
-# PXE → UEFI Secure Boot → WinPE Setup
+# Deploy Windows or Linux via a PXE/iPXE on an Ubuntu server.
+
+Microsoft has made some changes to WDS (basically end of life).  But I could never get WDS to deploy Linux that easily, nor could I get Linus to deploy Windows easily.  I've been trying to figure it out for a very long time.  So finally, work asked me to do more with AI, so Claude to the rescue.  This was a conversation over a couple of days I had with Claude.  It got some things right, and some things completely wrong based off bad information.  So this was truly a collaboration between Claude and I.  And this is the result. 
+
+I know this is long, but this has all the details.  Really you just need to get through step 7, the rest of it is documenation and troubleshooting. 
 
 *Ubuntu ProxyDHCP + iPXE + wimboot chainload of a custom WinPE image, alongside an existing Windows DHCP/DNS server. Written 2026-08-26. Updated 2026-08-27 with the Ubuntu/GRUB netboot fix. Updated 2026-08-28 with second-host dnsmasq fixes: the `pxe-service`/`tag:!ipxe` requirement on dnsmasq 2.90+, and an option-60 vendor-class fallback match for virtual NICs that never send option 93. Updated 2026-08-29 with the blank-screen-on-new-hardware BCD fix (§10f).*
 
@@ -141,7 +145,7 @@ Produces the `sources/boot.wim` referenced in §6 below. Done once per image bui
    ```
    Dism /Mount-Image /ImageFile:C:\WinPE_amd64\media\sources\boot.wim /Index:1 /MountDir:C:\WinPE_amd64\mount
    ```
-5. **Add any optional components** your imaging tools need, from the ADK's `WinPE_OCs` folder:
+5. **Add any optional components** your imaging tools need, from the ADK's `WinPE_OCs` folder: I have included here the add-winpe-powershell.cmd that will add what I most commonly use in WinPE.
    ```
    Dism /Image:C:\WinPE_amd64\mount /Add-Package /PackagePath:"...\WinPE_OCs\WinPE-WMI.cab"
    Dism /Image:C:\WinPE_amd64\mount /Add-Package /PackagePath:"...\WinPE_OCs\WinPE-Scripting.cab"
@@ -163,7 +167,7 @@ Produces the `sources/boot.wim` referenced in §6 below. Done once per image bui
 | `sources/boot.wim` | Your custom "FS Boot image" WinPE .wim, built via the ADK's `copype`/DISM workflow with your customizations already applied. |
 | `boot.sdi` | From the Windows ADK WinPE add-on install: `C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Windows Preinstallation Environment\amd64\en-us\boot.sdi` (or copied from any WinPE/WinRE media's `\boot\boot.sdi`) |
 | `segmono_boot.ttf`, `segoe_slboot.ttf`, `segoen_slboot.ttf`, `wgl4_boot.ttf` | Extracted from **inside your specific boot.wim** (must match the booted image) via DISM mount:<br>`Dism /Mount-Image /ImageFile:boot.wim /Index:1 /MountDir:C:\wimmount /ReadOnly`<br>`copy C:\wimmount\Windows\Boot\Fonts\*.ttf  C:\pxefiles\`<br>`Dism /Unmount-Image /MountDir:C:\wimmount /Discard` |
-| `BCD` | Copy the BCD file from: `C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Windows Preinstallation Environment\amd64\Media\Boot` — this WinPE media copy is already configured for ramdisk boot. A BCD copied from a disk-based Windows install causes `0xc00000bb`. |
+| `BCD` | Copy the BCD file from: `C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Windows Preinstallation Environment\amd64\Media\Boot` — **Important**: you will need to run the script build-winpe-bcd.cmd against a copy of this BCD file.  Without doing so, your PE will not boot up. |
 | Ubuntu 24.04 live-server ISO (`ubuntu-24.04.x-live-server-amd64.iso`) | Not from the ADK — download from [releases.ubuntu.com/24.04/](https://releases.ubuntu.com/24.04/). The exact point-release filename changes over time; `setup_ubuntu_netboot.sh` takes it as a configurable `ISO_URL` variable rather than hardcoding one that would go stale. |
 
 > **Copying these files from Windows to the Ubuntu server (PowerShell):** Windows 10/11 ships an OpenSSH client, so `scp` works directly from PowerShell — no extra tools needed as long as SSH is reachable on the Ubuntu box.
